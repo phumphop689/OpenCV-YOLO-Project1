@@ -1,0 +1,33 @@
+import cv2
+from ultralytics import YOLO
+
+# Load YOLO model
+model = YOLO("yolo26n.pt")
+
+# ESP32-CAM IP address
+url = "http://10.61.233.110:81/stream"
+
+# Connect to camera
+cap = cv2.VideoCapture(url)
+
+while True:
+    ret, frame = cap.read()
+
+    if not ret:
+        print("Cannot receive camera image")
+        break
+
+    # YOLO object detection
+    results = model(frame)
+
+    # Draw detection results
+    output = results[0].plot()
+
+    # Show camera
+    cv2.imshow("ESP32-CAM YOLO Detection", output)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
