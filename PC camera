@@ -1,0 +1,72 @@
+import cv2
+import numpy as np
+from ultralytics import YOLO
+
+# 1. Load YOLO Segmentation Model
+model = YOLO("yolo26n-seg.pt")
+
+# 2. Load Background Image
+bg = cv2.imread("maxresdefault.jpg")
+
+if bg is None:
+    raise FileNotFoundError("Cannot find background.jpg")
+
+# 3. Open Webcam
+cap = cv2.VideoCapture(0)
+
+if not cap.isOpened():
+    raise RuntimeError("Cannot open webcam")
+
+# 4. Main Loop
+while True:
+
+    ret, frame = cap.read()
+
+    if not ret:
+        break
+
+    frame = cv2.flip(frame, 1)
+
+    background = cv2.resize(
+        bg,
+        (frame.shape[1], frame.shape[0])
+    )
+
+    # 5. YOLO Person Segmentation
+    results = model(
+        frame,
+        classes=[0],
+        verbose=False
+    )
+
+    if results[0].masks is not None:
+
+        masks = results[0].masks.data.cpu().numpy()
+
+        mask = np.max(masks, axis=0)
+
+        mask = cv2.resize(
+            mask,
+            (frame.shape[1], frame.shape[0])
+        )
+
+        mask = (mask > 0.5).astype(np.uint8)
+
+        # 6. Replace Background
+        output = (
+            frame * mask[:, :, None] +
+            background * (1 - mask[:, :, None])
+        ).astype(np.uint8)
+
+    else:
+        output = background.copy()
+
+    # 7. Display Result
+    cv2.imshow("AI Background Remover", output)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+# 8. Close Program
+cap.release()
+cv2.destroyAllWindows()
